@@ -46,8 +46,8 @@ private:
 WIRE_APPLICATION(WiiSaber);
 WIRE_REGISTER_INITIALIZE(WiiSaber);
 
-const Float WiiSaber::kBeatmapBpm = 166.0F;
-const Char *WiiSaber::kBeatmapPath = "sd:/apps/wiisaber/maps/AngelVoices/ExpertStandard.dat";
+const Float WiiSaber::kBeatmapBpm = 175.0F;
+const Char *WiiSaber::kBeatmapPath = "sd:/apps/wiisaber/maps/Pika Girl/HardStandard.dat";
 
 static Float GetDisplayAspectRatio() {
 	return CONF_GetAspectRatio() == CONF_ASPECT_16_9
@@ -70,8 +70,7 @@ Bool WiiSaber::OnInitialize() {
 		printf("[WiiSaber] scene import: %s\n", mspScene ? "succeeded" : "failed");
 	} else printf("[WiiSaber] default environment scene missing\n");
 	if (!mspScene) {
-		printf("[WiiSaber] using built-in demo scene\n");
-		mspScene = BeatScene::CreateDefaultEnvironment();
+		return false;
 	}
 	mpAnimationCallbacks = new BeatScene::DefaultEnvironmentAnimationCallbacks;
 	mpAnimationCallbacks->Bind(mspScene);
