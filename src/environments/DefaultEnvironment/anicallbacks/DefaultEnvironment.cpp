@@ -314,7 +314,8 @@ void DefaultEnvironmentAnimationCallbacks::GLSRotationCallback(UInt, UInt, Float
 
 void DefaultEnvironmentAnimationCallbacks::GLSFloatFXCallback(UInt, UInt, Float) {}
 
-void DefaultEnvironmentAnimationCallbacks::FloatFXEventLaneCallback(UInt lane, Float value) {
+void DefaultEnvironmentAnimationCallbacks::FloatFXEventLaneCallback(UInt lane, Float value,
+	UInt nextValue, Float timeUntilNextSeconds) {
 	if (lane == 8) {
 		if (!mRingNodeCount) return;
 		mRingRotationCounter = !mRingRotationCounter;

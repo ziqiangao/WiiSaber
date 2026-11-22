@@ -33,7 +33,8 @@ public:
 	virtual void GLSTransformCallback(UInt group, UInt id, Float x, Float y, Float z);
 	virtual void GLSRotationCallback(UInt group, UInt id, Float x, Float y, Float z);
 	virtual void GLSColourCallback(UInt group, UInt id, UInt col, Float brightness);
-	virtual void FloatFXEventLaneCallback(UInt lane, Float value);
+	virtual void FloatFXEventLaneCallback(UInt lane, Float value,
+			UInt nextValue, Float timeUntilNextSeconds);
 	virtual void ColourEventLaneCallback(UInt lane, Wire::ColorRGB colour, Float brightness);
 	virtual void AnimationUpdate(Float deltaSeconds);
 

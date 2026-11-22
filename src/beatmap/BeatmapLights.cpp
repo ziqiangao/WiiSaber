@@ -454,7 +454,15 @@ void UpdateBeatmapCallbacks(EnvironmentAnimationCallbacks &callbacks,
 			continue;
 		}
 		if (event.floatFX) {
-			callbacks.FloatFXEventLaneCallback(event.lane, event.brightness);
+			// Look ahead to the next scheduled event for its value and time until it fires.
+			UInt nextValue = 0;
+			Float timeUntilNextSeconds = 0.0F;
+			if (gNextEvent < gEventCount) {
+				const BeatmapScheduledEvent &nextEvent = gEvents[gNextEvent];
+				timeUntilNextSeconds = (nextEvent.beat - event.beat) / beatsPerMinute;
+				nextValue = static_cast<UInt>(nextEvent.value);
+			}
+			callbacks.FloatFXEventLaneCallback(event.lane, event.brightness, nextValue, timeUntilNextSeconds);
 			continue;
 		}
 		const Float eventTime = event.beat * 60.0F / beatsPerMinute;
