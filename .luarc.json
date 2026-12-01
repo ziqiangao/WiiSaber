@@ -1,0 +1,41 @@
+{
+  "runtime": {
+    "version": "Lua 5.1"
+  },
+  "workspace": {
+    "checkThirdParty": false,
+    "library": [
+      "${workspaceFolder}/typings",
+      "${workspaceFolder}/Assets/environments"
+    ]
+  },
+  "diagnostics": {
+    "globals": [
+      "register_lane",
+      "find_nodes",
+      "find_child",
+      "node_initial_z",
+      "node_set_z",
+      "node_rotate_axis",
+      "node_reset",
+      "set_named_light",
+      "set_effect_light",
+      "lua_log",
+      "on_bind",
+      "on_reset",
+      "on_color",
+      "on_float",
+      "on_update"
+    ]
+  },
+  "completion": {
+    "autoRequire": true,
+    "callSnippet": "Replace",
+    "keywordSnippet": "Replace"
+  },
+  "hint": {
+    "enable": true,
+    "setType": true,
+    "paramType": true
+  }
+}

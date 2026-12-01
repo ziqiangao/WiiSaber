@@ -26,6 +26,10 @@ Int FindAnyKey(const char *json, Int object, const char *primary,
 Float TokenFloat(const char *json, Int index, Float fallback);
 Int TokenInt(const char *json, Int index, Int fallback);
 Bool TokenBool(const char *json, Int index, Bool fallback);
+Int ArrayEntry(Int array, UInt entry);
+AnimationLaneKind LaneKind(const EnvironmentAnimationCallbacks &handler,
+	UInt id, Bool &registered);
+UInt PaletteSlot(Int value);
 void QueueColorEvent(Float beat, UInt lane, UInt value, UInt paletteSlot,
 	Float brightness);
 void QueueFloatFXEvent(Float beat, UInt lane, Float value);

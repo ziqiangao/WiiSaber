@@ -1,10 +1,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <malloc.h>
+#include <asndlib.h>
 #include <ogc/conf.h>
 #include <ogc/system.h>
 #include <wiiuse/wpad.h>
-
+#include "oggplayer.h"
 #include "WireApplication.h"
 #include "WireCuller.h"
 #include "WireCamera.h"
@@ -13,9 +15,8 @@
 class PhysicsWorld;
 #include "Importer.h"
 #include "AnimationCallbacks.h"
-#include "DefaultEnvironment.h"
+#include "LuaEnvironment.h"
 #include "BeatmapLights.h"
-#include "scene.h"
 
 using namespace Wire;
 
@@ -26,7 +27,9 @@ class WiiSaber : public WIREAPPLICATION {
 public:
 	WiiSaber()
 		: WIREAPPLICATION(ColorRGBA(0.015F, 0.02F, 0.06F, 1.0F),
-			"WiiSaber", 0, 0, 640, 480, true, true), mpAnimationCallbacks(NULL) {}
+			"WiiSaber", 0, 0, 640, 480, true, true),
+		  mpAnimationCallbacks(NULL), mpSongData(NULL), mSongSize(0),
+		  mAudioInitialized(false), mSongStarted(false), mAudioElapsed(0.0F) {}
 
 	virtual Bool OnInitialize();
 	virtual void OnIdle();
@@ -40,14 +43,57 @@ private:
 	Double mLastCameraUpdate;
 	static const Float kBeatmapBpm;
 	static const Char *kBeatmapPath;
-	BeatScene::DefaultEnvironmentAnimationCallbacks *mpAnimationCallbacks;
+	static const Char *kEnvironmentName;
+	BeatScene::LuaEnvironmentCallbacks *mpAnimationCallbacks;
+	void *mpSongData;
+	s32 mSongSize;
+	Bool mAudioInitialized;
+	Bool mSongStarted;
+	Float mAudioElapsed;
 };
 
 WIRE_APPLICATION(WiiSaber);
 WIRE_REGISTER_INITIALIZE(WiiSaber);
 
 const Float WiiSaber::kBeatmapBpm = 175.0F;
-const Char *WiiSaber::kBeatmapPath = "sd:/apps/wiisaber/maps/Pika Girl/HardStandard.dat";
+const Char *WiiSaber::kBeatmapPath = "sd:/apps/wiisaber/Assets/maps/Pika Girl/HardStandard.dat";
+const Char *WiiSaber::kEnvironmentName = "DefaultEnvironment";
+
+static Bool LoadSong(const Char *path, void **songData, s32 *songSize) {
+	FILE *file = fopen(path, "rb");
+	if (!file) {
+		printf("[WiiSaber] song file missing: %s\n", path);
+		return false;
+	}
+	if (fseek(file, 0, SEEK_END) != 0) {
+		fclose(file);
+		printf("[WiiSaber] song seek failed: %s\n", path);
+		return false;
+	}
+	const long length = ftell(file);
+	if (length <= 0 || length > 0x7fffffffL || fseek(file, 0, SEEK_SET) != 0) {
+		fclose(file);
+		printf("[WiiSaber] invalid song size: %s\n", path);
+		return false;
+	}
+	void *data = memalign(32, static_cast<size_t>(length));
+	if (!data) {
+		fclose(file);
+		printf("[WiiSaber] song allocation failed: %s (%ld bytes)\n", path, length);
+		return false;
+	}
+	if (fread(data, 1, static_cast<size_t>(length), file) !=
+		static_cast<size_t>(length)) {
+		free(data);
+		fclose(file);
+		printf("[WiiSaber] song read failed: %s\n", path);
+		return false;
+	}
+	fclose(file);
+	*songData = data;
+	*songSize = static_cast<s32>(length);
+	return true;
+}
 
 static Float GetDisplayAspectRatio() {
 	return CONF_GetAspectRatio() == CONF_ASPECT_16_9
@@ -60,29 +106,61 @@ Bool WiiSaber::OnInitialize() {
 	SYS_STDIO_Report(true);
 	if (!Parent::OnInitialize()) return false;
 
-	const Char *environmentDirectory = "sd:/apps/wiisaber/environments/DefaultEnvironment/";
+	Char environmentDirectory[512];
+	Char scenePath[512];
+	Char scriptPath[512];
+	strcpy(environmentDirectory, "sd:/apps/wiisaber/Assets/environments/");
+	strcat(environmentDirectory, kEnvironmentName);
+	strcat(environmentDirectory, "/");
+	strcpy(scenePath, environmentDirectory);
+	strcat(scenePath, kEnvironmentName);
+	strcat(scenePath, ".xml");
+	strcpy(scriptPath, environmentDirectory);
+	strcat(scriptPath, kEnvironmentName);
+	strcat(scriptPath, ".lua");
 	GetRenderer()->SetClearColor(ColorRGBA(0.015F, 0.02F, 0.06F, 1.0F));
 	Importer importer(environmentDirectory);
-	FILE *sceneFile = fopen("sd:/apps/wiisaber/environments/DefaultEnvironment/DefaultEnvironment.xml", "rb");
+	FILE *sceneFile = fopen(scenePath, "rb");
 	if (sceneFile) {
 		fclose(sceneFile);
-		mspScene = importer.LoadSceneFromXml("DefaultEnvironment.xml");
+		Char sceneFileName[64];
+		sprintf(sceneFileName, "%s.xml", kEnvironmentName);
+		mspScene = importer.LoadSceneFromXml(sceneFileName);
 		printf("[WiiSaber] scene import: %s\n", mspScene ? "succeeded" : "failed");
-	} else printf("[WiiSaber] default environment scene missing\n");
+	} else printf("[WiiSaber] environment scene missing: %s\n", scenePath);
 	if (!mspScene) {
 		return false;
 	}
-	mpAnimationCallbacks = new BeatScene::DefaultEnvironmentAnimationCallbacks;
+	mpAnimationCallbacks = new BeatScene::LuaEnvironmentCallbacks(scriptPath);
 	mpAnimationCallbacks->Bind(mspScene);
 	mpAnimationCallbacks->Reset();
 	BeatScene::LoadBeatmapCallbacks(kBeatmapPath,
 		*mpAnimationCallbacks,
-		BeatScene::DefaultEnvironmentAnimationCallbacks::PrimaryColor(),
-		BeatScene::DefaultEnvironmentAnimationCallbacks::SecondaryColor(),
-		BeatScene::DefaultEnvironmentAnimationCallbacks::WhiteColor(),
-		BeatScene::DefaultEnvironmentAnimationCallbacks::BoostPrimaryColor(),
-		BeatScene::DefaultEnvironmentAnimationCallbacks::BoostSecondaryColor());
+		BeatScene::LuaEnvironmentCallbacks::PrimaryColor(),
+		BeatScene::LuaEnvironmentCallbacks::SecondaryColor(),
+		BeatScene::LuaEnvironmentCallbacks::WhiteColor(),
+		BeatScene::LuaEnvironmentCallbacks::BoostPrimaryColor(),
+		BeatScene::LuaEnvironmentCallbacks::BoostSecondaryColor());
 	BeatScene::StartBeatmapCallbacks();
+	Char audioPath[512];
+	if (!BeatScene::ResolveBeatmapAudioPath(kBeatmapPath, audioPath,
+		sizeof(audioPath))) {
+		printf("[WiiSaber] song filename not found in map Info.dat\n");
+	} else if (LoadSong(audioPath, &mpSongData, &mSongSize)) {
+		ASND_Init();
+		mAudioInitialized = true;
+		if (PlayOgg(mpSongData, mSongSize, 0, OGG_ONE_TIME) != 0) {
+			printf("[WiiSaber] Ogg playback failed: %s\n", audioPath);
+			ASND_End();
+			mAudioInitialized = false;
+			free(mpSongData);
+			mpSongData = NULL;
+			mSongSize = 0;
+		} else {
+			mSongStarted = true;
+			printf("[WiiSaber] playing song: %s\n", audioPath);
+		}
+	}
 
 	mspScene->UpdateRS();
 	mspScene->Bind(GetRenderer());
@@ -144,8 +222,10 @@ void WiiSaber::OnIdle() {
 		mspCamera->SetLocation(location);
 	}
 
-	const Float elapsed = static_cast<Float>(time - mStartTime);
-	BeatScene::UpdateEnvironment(mspScene, elapsed);
+	const s32 audioTime = mSongStarted ? GetTimeOgg() : -1;
+	if (audioTime >= 0) mAudioElapsed = audioTime / 1000.0F;
+	const Float elapsed = mSongStarted ? mAudioElapsed
+		: static_cast<Float>(time - mStartTime);
 	BeatScene::UpdateBeatmapCallbacks(*mpAnimationCallbacks, elapsed, kBeatmapBpm);
 	mpAnimationCallbacks->AnimationUpdate(deltaTime);
 	mspScene->UpdateGS(time);
@@ -160,6 +240,15 @@ void WiiSaber::OnIdle() {
 
 void WiiSaber::OnTerminate() {
 	if (mspScene) mspScene->Unbind(GetRenderer());
+	if (mAudioInitialized) {
+		StopOgg();
+		ASND_End();
+		mAudioInitialized = false;
+	}
+	mSongStarted = false;
+	free(mpSongData);
+	mpSongData = NULL;
+	mSongSize = 0;
 	delete mpAnimationCallbacks;
 	mpAnimationCallbacks = NULL;
 	mspCamera = NULL;

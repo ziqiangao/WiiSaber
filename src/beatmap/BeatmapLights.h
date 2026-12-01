@@ -13,6 +13,8 @@ Bool LoadBeatmapCallbacks(const char *path,
 	Wire::ColorRGB defaultColor0, Wire::ColorRGB defaultColor1,
 	Wire::ColorRGB defaultColorW, Wire::ColorRGB defaultBoostColor0,
 	Wire::ColorRGB defaultBoostColor1);
+Bool ResolveBeatmapAudioPath(const char *beatmapPath, Char *audioPath,
+	UInt audioPathCapacity);
 void StartBeatmapCallbacks();
 void UpdateBeatmapCallbacks(EnvironmentAnimationCallbacks &callbacks,
 	Float elapsedSeconds, Float beatsPerMinute);

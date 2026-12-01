@@ -159,11 +159,43 @@ static Wire::ColorRGB ReadColor(const char *json, Int object,
 		TokenFloat(json, g, fallback.G()), TokenFloat(json, b, fallback.B()));
 }
 
-static Int ArrayEntry(Int array, UInt entry) {
+Int ArrayEntry(Int array, UInt entry) {
 	if (array < 0 || gTokens[array].type != TOKEN_ARRAY) return -1;
 	Int item = array + 1;
 	while (entry-- && item < gTokens[array].next) item = gTokens[item].next;
 	return item < gTokens[array].next ? item : -1;
+}
+
+AnimationLaneKind LaneKind(const EnvironmentAnimationCallbacks &handler,
+	UInt id, Bool &registered) {
+	UInt count = 0;
+	const AnimationLaneRegistration *lanes = handler.GetLanes(count);
+	for (UInt i = 0; lanes && i < count; ++i) {
+		if (lanes[i].id == id) {
+			registered = true;
+			return lanes[i].kind;
+		}
+	}
+	registered = false;
+	return ANIMATION_LANE_COLOUR;
+}
+
+UInt PaletteSlot(Int value) {
+	if (value <= 0) return 3;
+	if (value <= 4) return 0;
+	if (value <= 8) return 1;
+	return 2;
+}
+
+static void ResetLaneState() {
+	for (UInt lane = 0; lane < 20; ++lane) {
+		gLaneColor[lane] = Wire::ColorRGB(0.0F, 0.0F, 0.0F);
+		gLanePaletteSlot[lane] = 3;
+		gLaneBrightness[lane] = 0.0F;
+		gTweenActive[lane] = false;
+		gFlashActive[lane] = false;
+		gTweenFadeOut[lane] = false;
+	}
 }
 
 static UInt FindColorSchemeIndex(const char *json, const Char *mapFilename) {
@@ -228,6 +260,45 @@ static void ReadBeatmapColors(const char *beatmapPath) {
 	gBoostPalette0 = ReadColor(gJson, scheme, "environmentColor0Boost", gBoostPalette0, found);
 	gBoostPalette1 = ReadColor(gJson, scheme, "environmentColor1Boost", gBoostPalette1, found);
 	if (found) printf("[WiiSaber] using beatmap-declared environment colors from %s\n", infoPath);
+}
+
+Bool ResolveBeatmapAudioPath(const char *beatmapPath, Char *audioPath,
+	UInt audioPathCapacity) {
+	if (!beatmapPath || !audioPath || !audioPathCapacity) return false;
+	const Char *slash = strrchr(beatmapPath, '/');
+	if (!slash) return false;
+	const size_t directoryLength = static_cast<size_t>(slash - beatmapPath) + 1;
+	const Char infoFilename[] = "Info.dat";
+	if (directoryLength + sizeof(infoFilename) > audioPathCapacity) return false;
+	memcpy(audioPath, beatmapPath, directoryLength);
+	memcpy(audioPath + directoryLength, infoFilename, sizeof(infoFilename));
+
+	FILE *file = fopen(audioPath, "rb");
+	if (!file) return false;
+	const size_t length = fread(gJson, 1, sizeof(gJson) - 1, file);
+	fclose(file);
+	if (length == sizeof(gJson) - 1) return false;
+	gJson[length] = '\0';
+	gTokenCount = 0;
+	Int pos = 0;
+	if (ParseValue(gJson, pos, 0) < 0 || !gTokenCount ||
+		gTokens[0].type != TOKEN_OBJECT) return false;
+
+	Int audio = FindKey(gJson, 0, "audio");
+	Int filename = FindAnyKey(gJson, 0, "_songFilename", "songFilename");
+	if (filename < 0 && audio >= 0)
+		filename = FindAnyKey(gJson, audio, "songFilename", "audioDataFilename");
+	if (filename < 0 || gTokens[filename].type != TOKEN_STRING) return false;
+
+	const Int filenameLength = gTokens[filename].end - gTokens[filename].start;
+	if (filenameLength <= 0 ||
+		directoryLength + static_cast<size_t>(filenameLength) >= audioPathCapacity)
+		return false;
+	memcpy(audioPath, beatmapPath, directoryLength);
+	memcpy(audioPath + directoryLength, gJson + gTokens[filename].start,
+		filenameLength);
+	audioPath[directoryLength + filenameLength] = '\0';
+	return true;
 }
 
 static void ReadV4Lightshow(const char *beatmapPath,
@@ -326,14 +397,7 @@ Bool LoadBeatmapCallbacks(const char *path, const EnvironmentAnimationCallbacks 
 	gBoostPalette0 = boostColor0;
 	gBoostPalette1 = boostColor1;
 	gBoostActive = false;
-	for (UInt lane = 0; lane < 20; ++lane) {
-		gLaneColor[lane] = Wire::ColorRGB(0.0F, 0.0F, 0.0F);
-		gLanePaletteSlot[lane] = 3;
-		gLaneBrightness[lane] = 0.0F;
-		gTweenActive[lane] = false;
-		gFlashActive[lane] = false;
-		gTweenFadeOut[lane] = false;
-	}
+	ResetLaneState();
 	if (!path || !*path) return false;
 	ReadBeatmapColors(path);
 	FILE *file = fopen(path, "rb");
@@ -391,14 +455,7 @@ Bool LoadBeatmapCallbacks(const char *path, const EnvironmentAnimationCallbacks 
 void StartBeatmapCallbacks() {
 	gNextEvent = 0;
 	gBoostActive = false;
-	for (UInt lane = 0; lane < 20; ++lane) {
-		gLaneColor[lane] = Wire::ColorRGB(0.0F, 0.0F, 0.0F);
-		gLanePaletteSlot[lane] = 3;
-		gLaneBrightness[lane] = 0.0F;
-		gTweenActive[lane] = false;
-		gFlashActive[lane] = false;
-		gTweenFadeOut[lane] = false;
-	}
+	ResetLaneState();
 }
 
 static Wire::ColorRGB ScaleColor(Wire::ColorRGB color, Float brightness) {

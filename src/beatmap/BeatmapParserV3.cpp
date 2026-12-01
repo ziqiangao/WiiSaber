@@ -1,28 +1,6 @@
 #include "BeatmapParserInternal.h"
 
 namespace BeatScene {
-namespace {
-
-static AnimationLaneKind LaneKind(const EnvironmentAnimationCallbacks &handler,
-	UInt id, Bool &registered) {
-	UInt count = 0;
-	const AnimationLaneRegistration *lanes = handler.GetLanes(count);
-	for (UInt i = 0; lanes && i < count; ++i) {
-		if (lanes[i].id == id) { registered = true; return lanes[i].kind; }
-	}
-	registered = false;
-	return ANIMATION_LANE_COLOUR;
-}
-
-static UInt PaletteSlot(Int value) {
-	if (value <= 0) return 3;
-	if (value <= 4) return 0;
-	if (value <= 8) return 1;
-	return 2;
-}
-
-} // namespace
-
 void ParseBeatmapV3Events(const char *json, Int root,
 	const EnvironmentAnimationCallbacks &handler) {
 	Int events = FindAnyKey(json, root, "_events", "basicBeatmapEvents");

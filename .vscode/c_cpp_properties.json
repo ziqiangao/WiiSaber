@@ -18,8 +18,6 @@
         "${workspaceFolder}/src/app",
         "${workspaceFolder}/src/beatmap",
         "${workspaceFolder}/src/environment",
-        "${workspaceFolder}/src/environment/demo",
-        "${workspaceFolder}/src/environments/DefaultEnvironment/anicallbacks",
         "${workspaceFolder}/build",
         "${workspaceFolder}/third_party/Wire3D/Wire/Foundation",
         "${workspaceFolder}/third_party/Wire3D/Wire/Foundation/Wii",
@@ -29,6 +27,7 @@
         "${workspaceFolder}/third_party/Wire3D/Wire/InputSystem",
         "${workspaceFolder}/third_party/Wire3D/Wire/InputSystem/Wii",
         "${workspaceFolder}/third_party/Wire3D/Tools/Importer/src",
+        "${workspaceFolder}/third_party/luawii/include",
         "/opt/devkitpro/libogc/include",
         "/opt/devkitpro/devkitPPC/powerpc-eabi/include"
       ],

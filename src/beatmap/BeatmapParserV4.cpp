@@ -1,35 +1,6 @@
 #include "BeatmapParserInternal.h"
 
 namespace BeatScene {
-namespace {
-
-static Int ArrayEntry(const char *json, Int array, UInt entry) {
-	if (array < 0 || gTokens[array].type != TOKEN_ARRAY) return -1;
-	Int item = array + 1;
-	while (entry-- && item < gTokens[array].next) item = gTokens[item].next;
-	return item < gTokens[array].next ? item : -1;
-}
-
-static AnimationLaneKind LaneKind(const EnvironmentAnimationCallbacks &handler,
-	UInt id, Bool &registered) {
-	UInt count = 0;
-	const AnimationLaneRegistration *lanes = handler.GetLanes(count);
-	for (UInt i = 0; lanes && i < count; ++i) {
-		if (lanes[i].id == id) { registered = true; return lanes[i].kind; }
-	}
-	registered = false;
-	return ANIMATION_LANE_COLOUR;
-}
-
-static UInt PaletteSlot(Int value) {
-	if (value <= 0) return 3;
-	if (value <= 4) return 0;
-	if (value <= 8) return 1;
-	return 2;
-}
-
-} // namespace
-
 void ParseBeatmapV4Events(const char *json, Int root,
 	const EnvironmentAnimationCallbacks &handler) {
 	const Int events = FindKey(json, root, "basicEvents");
@@ -41,7 +12,7 @@ void ParseBeatmapV4Events(const char *json, Int root,
 			const Int time = FindKey(json, i, "b");
 			const Int index = FindKey(json, i, "i");
 			if (time < 0 || index < 0) continue;
-			const Int data = ArrayEntry(json, eventData,
+			const Int data = ArrayEntry(eventData,
 				static_cast<UInt>(TokenInt(json, index, -1)));
 			if (data < 0) continue;
 			const Int type = FindKey(json, data, "t");
@@ -77,7 +48,7 @@ void ParseBeatmapV4Events(const char *json, Int root,
 		const Int time = FindKey(json, i, "b");
 		const Int index = FindKey(json, i, "i");
 		if (time < 0 || index < 0) continue;
-		const Int data = ArrayEntry(json, boostData,
+		const Int data = ArrayEntry(boostData,
 			static_cast<UInt>(TokenInt(json, index, -1)));
 		if (data < 0) continue;
 		const Int enabled = FindKey(json, data, "b");

@@ -30,9 +30,10 @@ export match the handler's targets.
 - `src/environment/AnimationCallbacks.h`: shared callback interface.
 - `src/environment/LightingUtils.*`: shared render-material and Wire light
   coloring helpers.
-- `src/environments/DefaultEnvironment/anicallbacks/DefaultEnvironment.*`:
-  DefaultEnvironment event registration, target binding, and animation state.
-- `src/environments/PORTING.md`: environment-porting process and ChroMapper
+- `src/environment/LuaEnvironment.*`: generic Lua environment callback bridge.
+- `Assets/environments/DefaultEnvironment/DefaultEnvironment.lua`: event
+  registration, target binding, and animation state.
+- `environments/PORTING.md`: environment-porting process and ChroMapper
   source map.
 - `third_party/ChroMapper/`: ChroMapper `dev` reference submodule.
 
@@ -90,5 +91,5 @@ preserved in that export.
 - Preserve per-object material state; do not mutate a shared mesh or vertex
   buffer to color one instance.
 
-See `src/environments/PORTING.md` for detailed callback flow, scene-export
+See `environments/PORTING.md` for detailed callback flow, scene-export
 guidance, and current parser support.

@@ -126,10 +126,15 @@ static UInt SetSubtreeColor(Spatial *spatial, ColorRGB color) {
 
 } // namespace
 
-UInt SetNamedLightColor(Node *scene, const Char *nodeName, ColorRGB color) {
-	if (!scene || !nodeName || !*nodeName) return 0;
+UInt SetNamedLightColor(Node *scene, const Char *nodeName, ColorRGB color,
+	UInt *matchedNodes) {
+	if (!scene || !nodeName || !*nodeName) {
+		if (matchedNodes) *matchedNodes = 0;
+		return 0;
+	}
 	TArray<Spatial*> matches;
 	scene->FindChildren(nodeName, matches);
+	if (matchedNodes) *matchedNodes = matches.GetQuantity();
 	const ColorRGB driven = DriveLightColor(color);
 	UInt changed = 0;
 	for (UInt i = 0; i < matches.GetQuantity(); ++i)
